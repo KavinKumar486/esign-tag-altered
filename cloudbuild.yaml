@@ -1,0 +1,53 @@
+substitutions:
+  _ENV_UPPER: ${_ENV^^}
+steps:
+  # Docker BUild
+  - name: gcr.io/cloud-builders/docker
+    args:
+      [
+        'build',
+        '-t',
+        'europe-docker.pkg.dev/$PROJECT_ID/${_ENV}/${_ENV}-esign-generator-api:${SHORT_SHA}',
+        'generator/.',
+      ]
+  # Docker Push
+  - name: gcr.io/cloud-builders/docker
+    args:
+      ['push', 'europe-docker.pkg.dev/$PROJECT_ID/${_ENV}/${_ENV}-esign-generator-api:${SHORT_SHA}']
+  # Entrypoint, timeout and environment variables
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_ENV}-esign-generator-api'
+      - '--image'
+      - 'europe-docker.pkg.dev/$PROJECT_ID/${_ENV}/${_ENV}-esign-generator-api:${SHORT_SHA}'
+      - '--region'
+      - '${_CLOUD_RUN_REGION}'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--vpc-connector'
+      - '${_VPC}'
+      - '--memory'
+      - '1Gi'
+      - '--set-env-vars=
+        ENV=${_ENV_UPPER},
+        HOST=${_HOST},
+        TZ=${_TZ},
+        NODE_ENV=${_NODE_ENV},
+        LOG_LEVEL=${_LOG_LEVEL},
+        PG_HOST=${_PG_HOST},
+        PG_PORT=${_PG_PORT},
+        PG_USER=${_PG_USER},
+        ALLOWED_SYSTEMS=${_ALLOWED_SYSTEMS},
+        PG_DATABASE=${_PG_DATABASE}'
+      - '--set-secrets=
+        APP_KEY=${_ENV_UPPER}_ESIGN_GENERATOR_API_APP_KEY:latest,
+        API_KEY=${_ENV_UPPER}_ESIGN_GENERATOR_API_API_KEY:latest,
+        PG_PASSWORD=${_ENV_UPPER}_ESIGN_GENERATOR_API_PG_PASSWORD:latest'
+images:
+  - 'europe-docker.pkg.dev/$PROJECT_ID/${_ENV}/${_ENV}-esign-generator-api:${SHORT_SHA}'
+options:
+  logging: CLOUD_LOGGING_ONLY
